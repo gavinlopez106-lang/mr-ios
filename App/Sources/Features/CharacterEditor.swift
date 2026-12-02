@@ -1,7 +1,8 @@
 import PhotosUI
 import SwiftUI
 
-/// Create or edit a character by hand. Sections fold so it never feels like a wall of fields.
+/// Create or edit a character by hand. Gavin 2026-12-02: the form was "way too much ... for just giving it a
+/// personality", so it is four boxes (name, who they are, scenario, opening); everything else folds under More.
 struct CharacterEditor: View {
     let character: Character?
     var onSaved: ((Character) -> Void)? = nil
@@ -34,34 +35,35 @@ struct CharacterEditor: View {
     @State private var photo: PhotosPickerItem?
     @State private var saving = false
     @State private var error: String?
-    @State private var open: Set<String> = ["identity", "personality", "story"]
+    @State private var open: Set<String> = []
 
     var body: some View {
         SheetScaffold(title: character == nil ? "New character" : "Edit \(character?.displayName ?? "")",
                       trailing: AnyView(Button("Save") { Task { await save() } }.fontWeight(.semibold).disabled(name.isEmpty || saving))) {
             portraitPicker
-            section("identity", "Identity") {
-                labeled("Name") { LineField(placeholder: "Who are they?", text: $name).accessibilityIdentifier("char-name") }
+            labeled("Name") { LineField(placeholder: "Who are they?", text: $name).accessibilityIdentifier("char-name") }
+            labeled("Who they are", "Personality, how they talk, what they want") {
+                TextArea(placeholder: "A quiet, blunt girl who says exactly what she thinks. Doesn't let people in easily, but is secretly kind. Talks short and flat.", text: $personality, minHeight: 130)
+            }
+            labeled("Scenario", "Where the story starts") { TextArea(placeholder: "{{user}} and {{char}} get paired up for a school project.", text: $scenario) }
+            labeled("Opening message") {
+                TextArea(placeholder: "*Actions in asterisks.* \"Dialogue in quotes.\"", text: $greetings[0], minHeight: 120)
+            }
+            section("more", "More") {
                 labeled("Tagline", "One line that makes you want to talk to them") { LineField(placeholder: "Cartographer of impossible places", text: $tagline) }
                 labeled("Tags", "Comma separated") { LineField(placeholder: "fantasy, mystery, slow burn", text: $tags) }
-                labeled("At a glance") { TextArea(placeholder: "Who they are in two or three sentences.", text: $description) }
-                labeled("Appearance", "Also used to keep pictures consistent") { TextArea(placeholder: "Hair, eyes, build, clothes, anything distinctive.", text: $appearance) }
-            }
-            section("personality", "Personality and voice") {
-                labeled("Personality") { TextArea(placeholder: "Traits, contradictions, values, fears, quirks.", text: $personality, minHeight: 120) }
-                labeled("How they talk") { TextArea(placeholder: "Rhythm, vocabulary, verbal tics.", text: $speech) }
-                labeled("Background") { TextArea(placeholder: "History that shapes them.", text: $background) }
+                labeled("Appearance", "Keeps pictures consistent") { TextArea(placeholder: "Hair, eyes, build, clothes, anything distinctive.", text: $appearance) }
+                labeled("At a glance") { TextArea(placeholder: "Optional", text: $description) }
+                labeled("How they talk") { TextArea(placeholder: "Optional", text: $speech) }
+                labeled("Background") { TextArea(placeholder: "Optional", text: $background) }
                 HStack(spacing: 10) {
                     labeled("Likes") { TextArea(placeholder: "…", text: $likes, minHeight: 70) }
                     labeled("Dislikes") { TextArea(placeholder: "…", text: $dislikes, minHeight: 70) }
                 }
-                labeled("What they want") { TextArea(placeholder: "Right now, and deep down.", text: $goals, minHeight: 70) }
+                labeled("What they want") { TextArea(placeholder: "Optional", text: $goals, minHeight: 70) }
                 labeled("Secrets", "Only they know these, until the story reveals them") { TextArea(placeholder: "Optional", text: $secrets, minHeight: 70) }
-            }
-            section("story", "Story") {
-                labeled("Scenario", "Where the story starts") { TextArea(placeholder: "{{user}} walks into…", text: $scenario) }
-                ForEach(greetings.indices, id: \.self) { i in
-                    labeled(i == 0 ? "Opening message" : "Alternate opening \(i)") {
+                ForEach(greetings.indices.dropFirst(), id: \.self) { i in
+                    labeled("Alternate opening \(i)") {
                         TextArea(placeholder: "*Actions in asterisks.* \"Dialogue in quotes.\"", text: $greetings[i], minHeight: 120)
                     }
                 }

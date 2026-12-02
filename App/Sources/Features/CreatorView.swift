@@ -47,7 +47,7 @@ struct CreatorView: View {
     private var input: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Describe a character, add a picture of how they look, or both. MR writes the rest: personality, voice, history, secrets and opening scenes.")
+                Text("Describe a character, add a picture of how they look, or both. MR writes the rest: who they are, where the story starts and how it opens.")
                     .font(.system(size: 15)).foregroundStyle(p.secondary)
                 PhotosPicker(selection: $photo, matching: .images) {
                     ZStack {
@@ -157,7 +157,7 @@ struct CreatorView: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 if let d = card["description"]?.string { Text(d).font(.system(size: 16)).foregroundStyle(p.text).lineSpacing(3) }
-                ForEach([("Personality", "personality"), ("Voice", "speech"), ("Background", "background"), ("Wants", "goals")], id: \.1) { label, key in
+                ForEach([("Who they are", "personality"), ("Where it starts", "scenario"), ("Voice", "speech"), ("Background", "background"), ("Wants", "goals")], id: \.1) { label, key in
                     if let v = card[key]?.string, !v.isEmpty {
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(text: label)
