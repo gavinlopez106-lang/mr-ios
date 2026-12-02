@@ -241,13 +241,13 @@ struct StyleEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             FieldLabel(text: "Writing style")
-            seg("Length", "length", "medium", [("short", "Short"), ("medium", "Medium"), ("long", "Long"), ("very_long", "Epic")])
-            seg("Voice", "voice", "novel", [("novel", "Novel"), ("casual", "Casual"), ("literary", "Literary"), ("texting", "Texting")])
+            seg("Length", "length", "auto", [("auto", "Auto"), ("short", "Short"), ("medium", "Medium"), ("long", "Long")])
+            seg("Voice", "voice", "natural", [("natural", "Natural"), ("novel", "Novel"), ("literary", "Literary"), ("texting", "Texting")])
             seg("Point of view", "pov", "third_past", [("third_past", "3rd past"), ("third_present", "3rd now"), ("first_present", "1st"), ("second_present", "2nd")])
             seg("Pacing", "pacing", "balanced", [("slow", "Slow"), ("balanced", "Natural"), ("fast", "Brisk")])
-            slider("Dialogue", "dialogue", 0.55, "Narration", "Talky")
+            slider("Dialogue", "dialogue", 0.75, "Narration", "Talky")
             slider("Initiative", "initiative", 0.5, "Follows you", "Drives plot")
-            slider("Detail", "detail", 0.5, "Sparse", "Lush")
+            slider("Detail", "detail", 0.3, "Sparse", "Lush")
             slider("Emotion", "emotion", 0.6, "Subtle", "Vivid")
             slider("Humor", "humor", 0.3, "Serious", "Playful")
             seg("Format", "formatting", "asterisks", [("asterisks", "*Actions*"), ("prose", "Prose"), ("plain", "Plain")])
