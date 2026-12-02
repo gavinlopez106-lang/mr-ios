@@ -233,21 +233,18 @@ struct StorySettingsSheet: View {
     }
 }
 
-/// Writing style controls (used per chat and as the global default).
+/// Writing style controls (used per chat and as the global default). Length, voice, dialogue and detail are locked on
+/// the server (style.LOCKED: they keep characters feeling human, Gavin 2026-12-02), so they are not shown.
 struct StyleEditor: View {
     @Binding var style: [String: JSONValue]
     @Environment(\.palette) private var p
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FieldLabel(text: "Writing style")
-            seg("Length", "length", "auto", [("auto", "Auto"), ("short", "Short"), ("medium", "Medium"), ("long", "Long")])
-            seg("Voice", "voice", "natural", [("natural", "Natural"), ("novel", "Novel"), ("literary", "Literary"), ("texting", "Texting")])
+            FieldLabel(text: "Writing style", hint: "Replies always stay conversational and match your length")
             seg("Point of view", "pov", "third_past", [("third_past", "3rd past"), ("third_present", "3rd now"), ("first_present", "1st"), ("second_present", "2nd")])
             seg("Pacing", "pacing", "balanced", [("slow", "Slow"), ("balanced", "Natural"), ("fast", "Brisk")])
-            slider("Dialogue", "dialogue", 0.75, "Narration", "Talky")
             slider("Initiative", "initiative", 0.5, "Follows you", "Drives plot")
-            slider("Detail", "detail", 0.3, "Sparse", "Lush")
             slider("Emotion", "emotion", 0.6, "Subtle", "Vivid")
             slider("Humor", "humor", 0.3, "Serious", "Playful")
             seg("Format", "formatting", "asterisks", [("asterisks", "*Actions*"), ("prose", "Prose"), ("plain", "Plain")])
