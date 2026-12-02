@@ -9,6 +9,7 @@ struct CharactersView: View {
     @State private var path = NavigationPath()
     @State private var query = ""
     @State private var editing: Character?
+    @State private var aiEditing: Character?
     @State private var creatingBlank = false
     @State private var importing = false
     @State private var notice: String?
@@ -47,6 +48,7 @@ struct CharactersView: View {
                                 .buttonStyle(PressableStyle())
                                 .accessibilityIdentifier("char-\(c.displayName)")
                                 .contextMenu {
+                                    Button { aiEditing = c } label: { Label("Tweak with AI", systemImage: "wand.and.stars") }
                                     Button { editing = c } label: { Label("Edit", systemImage: "pencil") }
                                     Button(role: .destructive) { Task { await library.deleteCharacter(c.id) } } label: { Label("Delete", systemImage: "trash") }
                                 }
@@ -79,6 +81,7 @@ struct CharactersView: View {
             }
             .mrRoutes()
             .sheet(item: $editing) { c in CharacterEditor(character: c) }
+            .sheet(item: $aiEditing) { c in AIEditSheet(character: c) }
             .sheet(isPresented: $creatingBlank) { CharacterEditor(character: nil) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.png, .json]) { result in
                 guard case .success(let url) = result else { return }
@@ -145,6 +148,7 @@ struct CharacterDetailView: View {
     @State private var notice: String?
     @State private var confirmDelete = false
     @State private var pickCast = false
+    @State private var aiEditing = false
 
     private var c: Character? { detail ?? library.character(characterId) }
 
@@ -188,8 +192,12 @@ struct CharacterDetailView: View {
                         }
                         .buttonStyle(PrimaryButtonStyle())
                         .accessibilityIdentifier("start-story")
-                        Button { pickCast = true } label: { Label("Group story with others", systemImage: "person.3") }
-                            .buttonStyle(GhostButtonStyle())
+                        HStack(spacing: 10) {
+                            Button { aiEditing = true } label: { Label("Tweak with AI", systemImage: "wand.and.stars") }
+                                .buttonStyle(GhostButtonStyle())
+                            Button { pickCast = true } label: { Label("Group story", systemImage: "person.3") }
+                                .buttonStyle(GhostButtonStyle())
+                        }
                         if let chats = detail?.chats, !chats.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
                                 SectionTitle(text: "Stories with \(c.displayName.components(separatedBy: " ").first ?? "")")
@@ -220,6 +228,7 @@ struct CharacterDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button { aiEditing = true } label: { Label("Tweak with AI", systemImage: "wand.and.stars") }
                     Button { editing = true } label: { Label("Edit", systemImage: "pencil") }
                     Button { Task { await duplicate() } } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
                     Button { Task { await export() } } label: { Label("Export card", systemImage: "square.and.arrow.up") }
@@ -230,6 +239,7 @@ struct CharacterDetailView: View {
         }
         .task { await load() }
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) { CharacterEditor(character: c) }
+        .sheet(isPresented: $aiEditing) { if let c { AIEditSheet(character: c) { detail = $0 } } }
         .sheet(isPresented: $pickCast) { CastPicker(first: characterId) { id in newChatId = id } }
         .navigationDestination(item: $newChatId) { id in ChatView(chatId: id) }
         .sheet(item: $exportURL) { url in ShareSheet(items: [url]) }

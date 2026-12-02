@@ -279,6 +279,16 @@ final class ChatStore {
         _ = try? await API.shared.raw("POST", "/api/generations/\(gid)/cancel")
     }
 
+    /// Arm a surprise event for the next message (the director writes one that fits the scene).
+    @MainActor
+    func surprise() async {
+        do {
+            _ = try await API.shared.raw("POST", "/api/chats/\(chatId)/surprise", timeout: 90)
+            notice = "Something unexpected is coming…"
+            Haptics.light()
+        } catch { self.error = error.localizedDescription }
+    }
+
     @MainActor
     func illustrate(_ m: Message?) async {
         do {

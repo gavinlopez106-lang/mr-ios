@@ -240,6 +240,7 @@ struct ChatView: View {
                     } else {
                         Button { Task { await store.continueStory() } } label: { Label("Continue the scene", systemImage: "forward") }
                     }
+                    Button { Task { await store.surprise() } } label: { Label("Surprise me", systemImage: "sparkles") }
                     Button { Task { await store.illustrate(store.messages.last) } } label: { Label("Illustrate this moment", systemImage: "paintbrush") }
                     if let last = store.messages.last, last.isAssistant {
                         Button { Task { await store.regenerate(last) } } label: { Label("Rewrite the last reply", systemImage: "arrow.clockwise") }
@@ -405,6 +406,12 @@ struct MessageRow: View {
                 Avatar(media: s.avatar, name: s.displayName, size: 34, shape: ap.avatarShape == "rounded" ? "rounded" : "circle")
             }
             VStack(alignment: .leading, spacing: 5) {
+                if message.event != nil {
+                    Label("Twist", systemImage: "sparkles").font(.system(size: 10.5, weight: .bold)).textCase(.uppercase)
+                        .foregroundStyle(p.accent).padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(p.accent.opacity(0.15), in: Capsule())
+                        .accessibilityIdentifier("twist")
+                }
                 if group || ap.bubbleStyle == "novel", let s = speaker {
                     Text(s.displayName.uppercased()).font(.system(size: 11, weight: .bold)).tracking(1.2).foregroundStyle(p.accent)
                 }

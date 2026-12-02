@@ -214,6 +214,7 @@ struct Chat: Codable, Identifiable, Hashable {
     var leafId: String?
     var memory: [String: JSONValue]?
     var autoImages: Bool?
+    var surprises: Bool?
     var pinned: Bool?
     var archived: Bool?
     var deleted: Bool?
@@ -259,6 +260,7 @@ struct Message: Codable, Identifiable, Hashable {
     var images: [MessageImage]?
     var remembered: Bool?
     var error: String?
+    var event: String?
     var usage: MessageUsage?
     var siblings: Siblings?
 

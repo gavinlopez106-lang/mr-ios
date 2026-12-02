@@ -162,6 +162,7 @@ struct StorySettingsSheet: View {
     @State private var memoryOn = true
     @State private var instructions = ""
     @State private var autoImages = false
+    @State private var surprises = true
     @State private var title = ""
     @State private var preview: String?
 
@@ -185,6 +186,11 @@ struct StorySettingsSheet: View {
                 .pickerStyle(.menu)
             }
             Toggle("Long-term memory", isOn: $memoryOn).tint(p.accent).foregroundStyle(p.text)
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Surprise events", isOn: $surprises).tint(p.accent).foregroundStyle(p.text)
+                Text("Now and then (never within 10 messages of the last one) something unexpected happens that fits the scene.")
+                    .font(.system(size: 12)).foregroundStyle(p.secondary)
+            }
             Toggle("Illustrate the story now and then", isOn: $autoImages).tint(p.accent).foregroundStyle(p.text)
             VStack(alignment: .leading, spacing: 8) {
                 FieldLabel(text: "Your instructions", hint: "Rules for this story, sent with the character's definition")
@@ -206,6 +212,7 @@ struct StorySettingsSheet: View {
             memoryOn = c?.memory?["enabled"]?.bool ?? true
             instructions = c?.systemPrompt ?? ""
             autoImages = c?.autoImages ?? false
+            surprises = c?.surprises ?? true
             title = c?.title ?? ""
         }
     }
@@ -213,7 +220,7 @@ struct StorySettingsSheet: View {
     @MainActor
     private func save() async {
         var patch: [String: Any] = ["model": model, "style": style.mapValues { $0.any }, "system_prompt": instructions,
-                                    "auto_images": autoImages, "memory": ["enabled": memoryOn]]
+                                    "auto_images": autoImages, "surprises": surprises, "memory": ["enabled": memoryOn]]
         patch["persona_id"] = personaId.isEmpty ? (NSNull() as Any) : (personaId as Any)
         if !title.isEmpty { patch["title"] = title }
         await store.updateChat(patch)
