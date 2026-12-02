@@ -284,7 +284,7 @@ final class ChatStore {
     func surprise() async {
         do {
             _ = try await API.shared.raw("POST", "/api/chats/\(chatId)/surprise", timeout: 90)
-            notice = "Something unexpected is coming…"
+            notice = "Something unexpected is comingâ€¦"
             Haptics.light()
         } catch { self.error = error.localizedDescription }
     }
