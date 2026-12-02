@@ -1,0 +1,36 @@
+# Diagnostics by hand: type-check the app with swiftc directly (shows compiler crash dumps the build service hides)
+# and a Debug simulator build. gh workflow run probe.yml -R gavinlopez106-lang/mr-ios
+name: Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - name: swiftc typecheck (whole module)
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun swiftc -typecheck -sdk "$SDK" -target arm64-apple-ios17.0 -swift-version 5 \
+            $(find App/Sources -name '*.swift') 2>&1 | tail -120 || true
+      - name: swiftc typecheck one file at a time (others as context)
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          ALL=$(find App/Sources -name '*.swift')
+          for f in $ALL; do
+            echo "=== $f"
+            xcrun swiftc -frontend -typecheck -primary-file "$f" $(echo $ALL | tr ' ' '\n' | grep -v "^$f$") \
+              -sdk "$SDK" -target arm64-apple-ios17.0 -swift-version 5 -module-name MR 2>&1 | tail -25 || true
+          done
+      - name: Debug simulator build
+        run: |
+          brew install xcodegen >/dev/null && xcodegen generate
+          xcodebuild -project MR.xcodeproj -scheme MR -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error|crash|Stack dump|SUCCEEDED|FAILED" | head -60 || true
