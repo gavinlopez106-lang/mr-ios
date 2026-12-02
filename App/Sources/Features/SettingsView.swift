@@ -145,9 +145,7 @@ struct SettingsView: View {
         let prov = s?.providers?.first
         HStack(spacing: 10) {
             Circle().fill(prov?.available ?? false ? Color.green : Color.orange).frame(width: 8, height: 8)
-            Text(prov?.available ?? false ? "\(prov?.label ?? "Images") ready · about $\(String(format: "%.3f", prov?.estimate ?? 0)) a picture"
-                 : (prov?.reason ?? "No image provider yet"))
-                .font(.system(size: 13)).foregroundStyle(p.secondary)
+            Text(imageStatus(prov)).font(.system(size: 13)).foregroundStyle(p.secondary)
         }
         VStack(alignment: .leading, spacing: 6) {
             FieldLabel(text: "Monthly picture budget: $\(String(format: "%.2f", cap))", hint: "Pictures cost money. Nothing is spent above this, and $0 means off.")
@@ -162,6 +160,13 @@ struct SettingsView: View {
                                                                     set: { v in Task { await library.saveSettings(["auto_images": v]) } }))
                 .tint(p.accent).foregroundStyle(p.text)
         }
+    }
+
+    private func imageStatus(_ prov: ImageProviderInfo?) -> String {
+        guard let prov else { return "No image provider yet" }
+        if !prov.available { return prov.reason ?? "Not set up yet" }
+        let est = String(format: "%.3f", prov.estimate ?? 0)
+        return "\(prov.label) ready · about $\(est) a picture"
     }
 
     private var about: some View {
@@ -260,8 +265,7 @@ struct UsageView: View {
                                     HStack {
                                         Text(k.capitalized).foregroundStyle(p.text)
                                         Spacer()
-                                        Text("\(kinds[k]?.calls ?? 0) calls · \(((kinds[k]?.input ?? 0) + (kinds[k]?.cacheRead ?? 0) + (kinds[k]?.output ?? 0)) / 1000)k tok")
-                                            .foregroundStyle(p.secondary)
+                                        Text(kindLine(kinds[k])).foregroundStyle(p.secondary)
                                     }.font(.system(size: 14))
                                 }
                             }
@@ -276,6 +280,15 @@ struct UsageView: View {
         .background(p.background.ignoresSafeArea())
         .navigationTitle("Usage")
         .task(id: days) { u = try? await API.shared.get("/api/usage", query: ["days": String(days)]) }
+    }
+
+    private func kindLine(_ b: UsageBucket?) -> String {
+        let calls: Int = b?.calls ?? 0
+        let input: Int = b?.input ?? 0
+        let cached: Int = b?.cacheRead ?? 0
+        let output: Int = b?.output ?? 0
+        let k: Int = (input + cached + output) / 1000
+        return "\(calls) calls · \(k)k tokens"
     }
 
     private func planCard(_ u: UsageSummary) -> some View {

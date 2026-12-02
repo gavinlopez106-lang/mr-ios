@@ -77,11 +77,12 @@ struct Avatar: View {
             RemoteImage(media: media)
         }
         .frame(width: size, height: size)
-        .clipShape(shape == "rounded" ? AnyShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)) : AnyShape(Circle()))
-        .overlay {
-            (shape == "rounded" ? AnyShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)) : AnyShape(Circle()))
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-        }
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+    }
+
+    /// A circle is a rounded square with radius size/2; one shape type keeps strokeBorder available.
+    private var radius: CGFloat { shape == "rounded" ? size * 0.28 : size / 2
     }
 }
 
