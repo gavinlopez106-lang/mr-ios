@@ -1,0 +1,5 @@
+*.sh text eol=lf
+*.applescript text eol=lf
+*.py text eol=lf
+*.png binary
+*.ttf binary

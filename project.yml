@@ -1,0 +1,98 @@
+# XcodeGen spec for MR (native SwiftUI). CI runs `xcodegen generate`; the .xcodeproj isn't committed.
+# Team 74N7Y327XY comes from CI (DEVELOPMENT_TEAM=...). Doc: C:\Users\Gavin\mr\MR.md (private).
+name: MR
+options:
+  bundleIdPrefix: com.gavinlopez
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"       # CI overrides (TestFlight: 1000 + run number)
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  MR:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: MR
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIAppFonts:
+          - PlayfairDisplay-SemiBold.ttf
+          - PlayfairDisplay-Bold.ttf
+          - Literata-Regular.ttf
+          - Literata-SemiBold.ttf
+          - Literata-Italic.ttf
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSPhotoLibraryUsageDescription: Pick pictures for characters, backgrounds and the AI character creator.
+        NSCameraUsageDescription: Take a picture to create a character from it.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.gavinlopez.mr
+            CFBundleURLSchemes: [mr]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gavinlopez.mr
+        PRODUCT_NAME: MR
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: App/Info.plist
+
+  MRTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: MR
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gavinlopez.mr.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/MR.app/MR
+        BUNDLE_LOADER: $(TEST_HOST)
+
+  MRUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: MR
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gavinlopez.mr.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: MR
+
+schemes:
+  MR:
+    build:
+      targets:
+        MR: all
+    test:
+      targets:
+        - MRTests
+        - MRUITests
+    archive:
+      config: Release

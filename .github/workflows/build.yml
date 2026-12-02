@@ -1,0 +1,49 @@
+# Unsigned build on GitHub's Mac on every push (compile check). Public repo: Mac minutes are free.
+name: Build (unsigned)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "brand/**", "LICENSE"]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac runner label"
+        required: false
+        default: "macos-latest"
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Using $X"; sudo xcode-select -s "$X"; xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen >/dev/null && xcodegen generate
+      - name: Build (unsigned archive)
+        run: |
+          set -o pipefail
+          xcodebuild -project MR.xcodeproj -scheme MR -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/MR.xcarchive \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive > build.log 2>&1 || {
+              echo "::group::errors"; grep -E "error:|\*\* ARCHIVE FAILED" build.log | sort -u | head -150; echo "::endgroup::"
+              tail -80 build.log; exit 1; }
+          grep -E "warning:" build.log | grep -v "/SourcePackages/" | sort -u | head -80 || true
+          tail -5 build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MR-build-${{ github.run_number }}
+          path: build.log
+          retention-days: 7
+          if-no-files-found: ignore

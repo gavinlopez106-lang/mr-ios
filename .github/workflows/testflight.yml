@@ -1,0 +1,65 @@
+# Signed build -> TestFlight, by hand: gh workflow run testflight.yml -R gavinlopez106-lang/mr-ios
+# Cloud-managed automatic signing through the App Store Connect API key (-allowProvisioningUpdates); no certificates
+# or profiles in the repo. Secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8. Build number = 1000 + run.
+name: TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac runner label"
+        required: false
+        default: "macos-latest"
+
+jobs:
+  testflight:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 40
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - name: Secrets present?
+        run: |
+          for v in TEAM ASC_KEY_ID ASC_ISSUER_ID; do [ -n "${!v}" ] || { echo "missing secret for $v"; exit 1; }; done
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - name: API key
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "${{ secrets.ASC_KEY_P8 }}" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          echo "KEYPATH=$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" >> $GITHUB_ENV
+      - name: Note the signing certificates
+        run: |
+          python3 -m venv /tmp/ascv && /tmp/ascv/bin/pip -q install pyjwt cryptography
+          /tmp/ascv/bin/python tools/ci_dev_certs.py snapshot /tmp/certs-before.txt
+      - name: XcodeGen
+        run: brew install xcodegen >/dev/null && xcodegen generate
+      - name: Archive (signed)
+        run: |
+          set -o pipefail
+          xcodebuild -project MR.xcodeproj -scheme MR -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/MR.xcarchive \
+            DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION=$((1000 + ${{ github.run_number }})) \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEYPATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive > archive.log 2>&1 || { grep -E "error:|FAILED" archive.log | sort -u | head -80; tail -60 archive.log; exit 1; }
+          tail -20 archive.log
+      - name: Export + upload to TestFlight
+        run: |
+          set -o pipefail
+          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM" ExportOptions.plist
+          xcodebuild -exportArchive -archivePath build/MR.xcarchive -exportPath build/export \
+            -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEYPATH" -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -60
+      - name: Revoke the development certificate this run made
+        if: always()
+        run: /tmp/ascv/bin/python tools/ci_dev_certs.py revoke-new /tmp/certs-before.txt || true
+      - name: Clean up the key
+        if: always()
+        run: rm -rf ~/.appstoreconnect

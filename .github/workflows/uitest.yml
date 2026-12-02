@@ -1,0 +1,82 @@
+# Unit tests + the simulator walkthrough (UITests/FlowTests.swift) against the real MR server with the test account.
+# By hand: gh workflow run uitest.yml -R gavinlopez106-lang/mr-ios   Artifact: every screen as PNG + logs.
+name: UI test (simulator)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac runner label"
+        required: false
+        default: "macos-latest"
+      only:
+        description: "xcodebuild -only-testing value (empty = all)"
+        required: false
+        default: ""
+
+jobs:
+  uitest:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Using $X"; sudo xcode-select -s "$X"; xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen >/dev/null && xcodegen generate
+      - name: Simulator
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          rts = sorted([k for k in d if ".iOS-" in k], key=lambda k: [int(x) for x in k.split(".iOS-")[1].split("-")])
+          for rt in reversed(rts):
+              devs = [x for x in d[rt] if x["isAvailable"] and x["name"].startswith("iPhone")]
+              pick = [x for x in devs if x["name"].endswith(" Pro")] or devs
+              if pick:
+                  print(rt, pick[0]["name"], file=sys.stderr); print(pick[0]["udid"]); break
+          ')
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b | tail -2
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild -project MR.xcodeproj -scheme MR -configuration Debug -destination "id=$UDID" \
+            build-for-testing > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -80; tail -40 build.log; exit 1; }
+          tail -3 build.log
+      - name: Tests
+        env:
+          TEST_RUNNER_MR_TEST_USER: ${{ secrets.MR_TEST_USER }}
+          TEST_RUNNER_MR_TEST_PASS: ${{ secrets.MR_TEST_PASS }}
+        run: |
+          mkdir -p shots
+          ONLY=""; [ -n "${{ github.event.inputs.only }}" ] && ONLY="-only-testing:${{ github.event.inputs.only }}"
+          xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null 2>&1 || true; sleep 10
+          xcrun simctl terminate "$UDID" com.apple.Preferences >/dev/null 2>&1 || true
+          xcodebuild -project MR.xcodeproj -scheme MR -configuration Debug -destination "id=$UDID" \
+            -resultBundlePath build/ui.xcresult $ONLY test-without-building > test.log 2>&1 && R=0 || R=$?
+          if [ $R -ne 0 ] && grep -q "failed to initialize for UI testing" test.log; then
+            mv test.log test-try1.log; rm -rf build/ui.xcresult
+            xcodebuild -project MR.xcodeproj -scheme MR -configuration Debug -destination "id=$UDID" \
+              -resultBundlePath build/ui.xcresult $ONLY test-without-building > test.log 2>&1 && R=0 || R=$?
+          fi
+          echo "::group::results"
+          grep -E "error|XCTAssert|Test Case|skipped|\*\* TEST|Executed" test.log | head -200
+          echo "::endgroup::"
+          xcrun xcresulttool export attachments --path build/ui.xcresult --output-path shots || true
+          ls shots | head -80
+          tail -30 test.log
+          exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uitest-${{ github.run_number }}
+          path: |
+            shots
+            test.log
+            build.log
+          retention-days: 14
+          if-no-files-found: ignore
