@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What the story remembers: memories (search, edit, pin, delete), chapters, and each character's current state.
+/// What the story remembers: memories (search, edit, pin, delete), chapters, each character's current state, and the
+/// other people in the story (side characters with their own short profiles).
 struct MemoryView: View {
     let chatId: String
     @Environment(Library.self) private var library
@@ -15,6 +16,9 @@ struct MemoryView: View {
     @State private var adding = false
     @State private var notice: String?
     @State private var loading = true
+    @State private var people: [Person] = []
+    @State private var editingPerson: Person?
+    @State private var addingPerson = false
 
     static let kinds: [(String, String, String)] = [
         ("event", "Events", "sparkles"), ("promise", "Promises", "hand.raised"), ("relationship", "Bonds", "heart"),
@@ -37,13 +41,14 @@ struct MemoryView: View {
             VStack(alignment: .leading, spacing: 16) {
                 stats
                 Picker("", selection: $tab) {
-                    Text("Memories").tag(0); Text("Chapters").tag(1); Text("Characters").tag(2)
+                    Text("Memories").tag(0); Text("Chapters").tag(1); Text("Characters").tag(2); Text("People").tag(3)
                 }
                 .pickerStyle(.segmented)
                 switch tab {
                 case 0: memoriesTab
                 case 1: chaptersTab
-                default: charactersTab
+                case 2: charactersTab
+                default: peopleTab
                 }
             }
             .padding(.horizontal, 18).padding(.bottom, 40)
@@ -56,7 +61,7 @@ struct MemoryView: View {
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)) }.tint(p.secondary)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityIdentifier("memory-add")
+                Button { if tab == 3 { addingPerson = true } else { adding = true } } label: { Image(systemName: "plus") }.accessibilityIdentifier("memory-add")
             }
         }
         .task { await load() }
@@ -64,6 +69,8 @@ struct MemoryView: View {
         .refreshable { await load() }
         .sheet(item: $editing) { m in MemoryEditor(chatId: chatId, memory: m, cast: cast) { await load() } }
         .sheet(isPresented: $adding) { MemoryEditor(chatId: chatId, memory: nil, cast: cast) { await load() } }
+        .sheet(item: $editingPerson) { m in PersonEditor(chatId: chatId, person: m) { await load() } }
+        .sheet(isPresented: $addingPerson) { PersonEditor(chatId: chatId, person: nil) { await load() } }
         .toast($notice)
     }
 
@@ -228,6 +235,32 @@ struct MemoryView: View {
         }
     }
 
+    // MARK: people
+
+    private var peopleTab: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Everyone else in the story. The storyteller writes a short profile the first time someone shows up, so they stay the same person when they come back.")
+                .font(.system(size: 13)).foregroundStyle(p.secondary)
+            if people.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "person.2").font(.system(size: 34, weight: .light)).foregroundStyle(p.accent)
+                    Text("No one else yet").font(MRFont.display(20)).foregroundStyle(p.text)
+                    Text("When someone new says or does something in the story, they appear here.")
+                        .font(.system(size: 14)).foregroundStyle(p.secondary).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 40)
+            }
+            ForEach(people) { person in
+                PersonCard(person: person)
+                    .onTapGesture { editingPerson = person }
+                    .contextMenu {
+                        Button { editingPerson = person } label: { Label("Edit", systemImage: "pencil") }
+                        Button(role: .destructive) { Task { await deletePerson(person) } } label: { Label("Remove", systemImage: "trash") }
+                    }
+            }
+        }
+    }
+
     private func meter(_ label: String, _ v: Double?) -> some View {
         HStack {
             Text(label).font(.system(size: 12)).foregroundStyle(p.secondary).frame(width: 70, alignment: .leading)
@@ -252,6 +285,14 @@ struct MemoryView: View {
         async let s: StoryState = API.shared.get("/api/chats/\(chatId)/story")
         if let mm = try? await m { memories = mm["memories"] ?? [] }
         if let ss = try? await s { story = ss }
+        if let pp: [String: [Person]] = try? await API.shared.get("/api/chats/\(chatId)/people") { people = pp["people"] ?? [] }
+    }
+
+    @MainActor
+    private func deletePerson(_ person: Person) async {
+        _ = try? await API.shared.raw("DELETE", "/api/people/\(person.id)")
+        withAnimation { people.removeAll { $0.id == person.id } }
+        Haptics.warning()
     }
 
     @MainActor
@@ -375,6 +416,71 @@ struct MemoryEditor: View {
             let _: Memory? = try? await API.shared.call("PATCH", "/api/memories/\(m.id)", body: body)
         } else {
             let _: Memory? = try? await API.shared.call("POST", "/api/chats/\(chatId)/memories", body: body)
+        }
+        Haptics.success()
+        await done()
+        dismiss()
+    }
+}
+
+struct PersonCard: View {
+    let person: Person
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Avatar(media: nil, name: person.name, size: 38)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(person.name).font(MRFont.display(18)).foregroundStyle(p.text)
+                    if person.edited == true { Image(systemName: "pencil").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.secondary) }
+                }
+                if let aka = person.aka, !aka.isEmpty, aka.lowercased() != person.name.lowercased() {
+                    Text(aka).font(.system(size: 12.5).italic()).foregroundStyle(p.secondary)
+                }
+                Text(person.summary).font(.system(size: 14.5)).foregroundStyle(p.text.opacity(0.88)).lineSpacing(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(p.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(p.stroke, lineWidth: 1))
+        .contentShape(Rectangle())
+    }
+}
+
+struct PersonEditor: View {
+    let chatId: String
+    let person: Person?
+    let done: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var aka = ""
+    @State private var summary = ""
+
+    var body: some View {
+        SheetScaffold(title: person == nil ? "New person" : "Edit person", trailing: AnyView(Button("Save") { Task { await save() } }.fontWeight(.semibold).disabled(name.isEmpty || summary.isEmpty))) {
+            VStack(alignment: .leading, spacing: 8) { FieldLabel(text: "Name"); LineField(placeholder: "Kenji Arai", text: $name) }
+            VStack(alignment: .leading, spacing: 8) { FieldLabel(text: "Known as", hint: "Optional: how the characters see them"); LineField(placeholder: "the boy from class", text: $aka) }
+            VStack(alignment: .leading, spacing: 8) {
+                FieldLabel(text: "Who they are", hint: "Your wording is kept; the story won't overwrite it")
+                TextArea(placeholder: "Who they are to the characters, their personality, how they talk.", text: $summary, minHeight: 120)
+            }
+        }
+        .onAppear {
+            guard let x = person else { return }
+            name = x.name; aka = x.aka ?? ""; summary = x.summary
+        }
+    }
+
+    @MainActor
+    private func save() async {
+        let body: [String: Any] = ["name": name, "aka": aka, "summary": summary]
+        if let x = person {
+            let _: Person? = try? await API.shared.call("PATCH", "/api/people/\(x.id)", body: body)
+        } else {
+            let _: Person? = try? await API.shared.call("POST", "/api/chats/\(chatId)/people", body: body)
         }
         Haptics.success()
         await done()

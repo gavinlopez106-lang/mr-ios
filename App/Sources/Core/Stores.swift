@@ -217,7 +217,7 @@ final class Library {
         switch ev.type {
         case "chat.updated", "character.updated", "chat.compacted":
             await refreshChats()
-        case "memory.updated":
+        case "memory.updated", "people.updated":
             memoryTick += 1
         case "image.ready":
             imageTick += 1

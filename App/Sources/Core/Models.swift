@@ -317,6 +317,20 @@ struct Memory: Codable, Identifiable, Hashable {
     var updated: Double?
 }
 
+/// Someone in the story besides the cast and the user (a classmate, a rival, a shopkeeper): made by the storyteller
+/// when they first appear, kept up to date by the memory keeper; Gavin can edit or add them.
+struct Person: Codable, Identifiable, Hashable {
+    let id: String
+    var chatId: String?
+    var name: String
+    var aka: String?
+    var summary: String
+    var origin: String?
+    var edited: Bool?
+    var created: Double?
+    var updated: Double?
+}
+
 struct Chapter: Codable, Identifiable, Hashable {
     let id: String
     var level: Int?
@@ -329,6 +343,7 @@ struct Chapter: Codable, Identifiable, Hashable {
 struct StoryStats: Codable, Hashable {
     var memories: Int?
     var pinned: Int?
+    var people: Int?
     var messages: Int?
     var liveMessages: Int?
     var liveTokens: Int?
