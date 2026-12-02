@@ -32,7 +32,22 @@ final class FlowTests: XCTestCase {
         p.tap(); p.typeText(pass)
         app.buttons["signin"].tap()
         XCTAssertTrue(app.tabBars.buttons["Characters"].waitForExistence(timeout: 20))
-        sleep(3)
+        sleep(2)
+        dismissSavePassword()
+        sleep(1)
+    }
+
+    /// iOS offers to save the password after sign-in (a system sheet over the app, run 2 on 2026-12-02); it blocks
+    /// every tap until answered. It can be in the app's tree or SpringBoard's.
+    private func dismissSavePassword() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<6 {
+            for root in [app!, springboard] {
+                let b = root.buttons["Not Now"]
+                if b.exists { b.tap(); return }
+            }
+            sleep(1)
+        }
     }
 
     /// iOS 26's floating tab bar: a plain .tap() on the tab bar button sometimes doesn't switch; tap its centre and
