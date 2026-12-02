@@ -243,9 +243,15 @@ struct CharacterDetailView: View {
         ZStack(alignment: .bottomLeading) {
             ZStack {
                 LinearGradient(colors: [p.glow, p.background], startPoint: .top, endPoint: .bottom)
+                if c.avatar == nil {
+                    // no portrait yet: a big soft initial instead of an empty block
+                    Text(String(c.displayName.prefix(1))).font(MRFont.display(180, .bold))
+                        .foregroundStyle(LinearGradient(colors: [p.accent.opacity(0.55), p.accent.opacity(0.08)], startPoint: .top, endPoint: .bottom))
+                        .offset(y: 10)
+                }
                 RemoteImage(media: c.avatar)
             }
-            .frame(height: 460).frame(maxWidth: .infinity).clipped()
+            .frame(height: c.avatar == nil ? 330 : 460).frame(maxWidth: .infinity).clipped()
             LinearGradient(colors: [.clear, p.background.opacity(0.6), p.background], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 6) {
                 Text(c.displayName).font(MRFont.display(40, .bold)).foregroundStyle(p.text)
@@ -266,7 +272,9 @@ struct CharacterDetailView: View {
                 ForEach(filled, id: \.0) { r in
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(text: r.0)
-                        Text(r.1 ?? "").font(.system(size: 15)).foregroundStyle(p.text.opacity(0.88)).lineSpacing(2)
+                        Text((r.1 ?? "").replacingOccurrences(of: "{{user}}", with: library.settings.personaName ?? "you")
+                            .replacingOccurrences(of: "{{char}}", with: c.displayName))
+                            .font(.system(size: 15)).foregroundStyle(p.text.opacity(0.88)).lineSpacing(2)
                     }
                 }
             }
