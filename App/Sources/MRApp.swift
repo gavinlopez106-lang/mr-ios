@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 @main
@@ -183,12 +184,19 @@ struct SignInView: View {
     }
 }
 
+/// Which tab is showing; any screen can switch tabs (e.g. Home's "Create with AI" card).
+@Observable
+final class Navigator {
+    var tab = 0
+}
+
 struct MainView: View {
     @Environment(\.palette) private var p
-    @State private var tab = 0
+    @State private var nav = Navigator()
 
     var body: some View {
-        TabView(selection: $tab) {
+        @Bindable var nav = nav
+        TabView(selection: $nav.tab) {
             HomeView()
                 .tabItem { Label("Stories", systemImage: "book.pages") }.tag(0)
             CharactersView()
@@ -199,7 +207,8 @@ struct MainView: View {
                 .tabItem { Label("You", systemImage: "slider.horizontal.3") }.tag(3)
         }
         .tint(p.accent)
-        .onChange(of: tab) { _, _ in Haptics.select() }
+        .environment(nav)
+        .onChange(of: nav.tab) { _, _ in Haptics.select() }
         .onAppear {
             let a = UITabBarAppearance()
             a.configureWithDefaultBackground()

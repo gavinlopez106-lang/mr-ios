@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct CharactersView: View {
     @Environment(Library.self) private var library
+    @Environment(Navigator.self) private var nav
     @Environment(\.palette) private var p
     @State private var path = NavigationPath()
     @State private var query = ""
@@ -69,6 +70,7 @@ struct CharactersView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button { nav.tab = 2 } label: { Label("Create with AI", systemImage: "sparkles") }
                         Button { creatingBlank = true } label: { Label("Build by hand", systemImage: "square.and.pencil") }
                         Button { importing = true } label: { Label("Import character card", systemImage: "square.and.arrow.down") }
                     } label: { Image(systemName: "plus.circle.fill").font(.system(size: 22)).symbolRenderingMode(.hierarchical) }

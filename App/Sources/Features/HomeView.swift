@@ -39,6 +39,7 @@ struct HomeView: View {
                     if let first = library.sortedChats.first {
                         ContinueCard(chat: first) { path.append(Route.chat(first.id)) }
                     }
+                    CreateWithAICard()
                     if !library.characters.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             SectionTitle(text: "Start something new")
@@ -145,6 +146,35 @@ struct ContinueCard: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityIdentifier("continue-card")
+    }
+}
+
+/// Big, obvious entry to the AI creator (Gavin couldn't find it as only a tab).
+struct CreateWithAICard: View {
+    @Environment(Navigator.self) private var nav
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        Button { Haptics.light(); nav.tab = 2 } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(LinearGradient(colors: [p.accent, p.accent2], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Image(systemName: "sparkles").font(.system(size: 22, weight: .semibold)).foregroundStyle(p.onAccent)
+                }
+                .frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Create a character with AI").font(.system(size: 17, weight: .semibold)).foregroundStyle(p.text)
+                    Text("From a photo, a few words, or both").font(.system(size: 14)).foregroundStyle(p.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(p.secondary)
+            }
+            .padding(14)
+            .background(p.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(p.accent.opacity(0.35), lineWidth: 1))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("home-create-ai")
     }
 }
 

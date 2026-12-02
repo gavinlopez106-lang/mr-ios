@@ -75,6 +75,7 @@ struct SettingsView: View {
                             Text(URL(string: session.serverURL)?.host ?? session.serverURL).foregroundStyle(p.text).lineLimit(1)
                         }
                         .font(.system(size: 14))
+                        NavigationLink { PasswordView() } label: { row("key", "Change password") }
                         Button("Sign out", role: .destructive) { confirmSignOut = true }
                             .buttonStyle(GhostButtonStyle())
                     }
@@ -328,6 +329,53 @@ struct UsageView: View {
         }
         .padding(14).frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
         .background(p.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+// MARK: - Password
+
+struct PasswordView: View {
+    @Environment(\.palette) private var p
+    @Environment(\.dismiss) private var dismiss
+    @State private var old = ""
+    @State private var new = ""
+    @State private var again = ""
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                field("Current password", $old)
+                field("New password (8+ characters)", $new)
+                field("New password again", $again)
+                if let error { Text(error).font(.system(size: 14)).foregroundStyle(Color(hex: "#FF8A80")) }
+                Button {
+                    Task {
+                        busy = true
+                        defer { busy = false }
+                        do {
+                            _ = try await API.shared.raw("POST", "/api/auth/password", body: ["old": old, "new": new])
+                            Haptics.success()
+                            dismiss()
+                        } catch { self.error = error.localizedDescription; Haptics.error() }
+                    }
+                } label: { if busy { ProgressView() } else { Text("Change password") } }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(old.isEmpty || new.count < 8 || new != again || busy)
+            }
+            .padding(20)
+        }
+        .background(p.background.ignoresSafeArea())
+        .navigationTitle("Password")
+    }
+
+    private func field(_ label: String, _ text: Binding<String>) -> some View {
+        SecureField(label, text: text)
+            .font(.system(size: 16)).foregroundStyle(p.text)
+            .padding(.horizontal, 14).frame(height: 50)
+            .background(p.elevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(p.stroke, lineWidth: 1))
     }
 }
 
