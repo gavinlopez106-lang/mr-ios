@@ -63,7 +63,7 @@ struct HomeView: View {
                     }
                     if library.sortedChats.count > 1 {
                         VStack(alignment: .leading, spacing: 12) {
-                            SectionTitle(text: "Your stories")
+                            SectionTitle(text: "More stories")
                             LazyVStack(spacing: 10) {
                                 ForEach(library.sortedChats.dropFirst()) { chat in
                                     StoryRow(chat: chat) { path.append(Route.chat(chat.id)) }

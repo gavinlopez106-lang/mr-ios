@@ -44,6 +44,7 @@ struct CharactersView: View {
                         ForEach(shown) { c in
                             Button { path.append(Route.character(c.id)) } label: { CharacterCard(character: c) }
                                 .buttonStyle(PressableStyle())
+                                .accessibilityIdentifier("char-\(c.displayName)")
                                 .contextMenu {
                                     Button { editing = c } label: { Label("Edit", systemImage: "pencil") }
                                     Button(role: .destructive) { Task { await library.deleteCharacter(c.id) } } label: { Label("Delete", systemImage: "trash") }

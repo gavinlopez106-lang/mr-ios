@@ -35,13 +35,24 @@ final class FlowTests: XCTestCase {
         sleep(3)
     }
 
+    /// iOS 26's floating tab bar: a plain .tap() on the tab bar button sometimes doesn't switch; tap its centre and
+    /// retry until the tab is selected.
+    private func tab(_ name: String) {
+        let b = app.tabBars.buttons[name]
+        for _ in 0..<3 {
+            if b.exists { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            sleep(1)
+            if b.isSelected { return }
+        }
+    }
+
     func test1Tour() throws {
         try signIn()
         shot("02-home")
-        app.tabBars.buttons["Characters"].tap()
+        tab("Characters")
         sleep(2)
         shot("03-characters")
-        let mira = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Mira'")).firstMatch
+        let mira = app.buttons["char-Mira Vale"]
         XCTAssertTrue(mira.waitForExistence(timeout: 10))
         mira.tap()
         sleep(2)
@@ -99,10 +110,10 @@ final class FlowTests: XCTestCase {
         shot("18-chat-novel")
         app.buttons["chat-back"].tap()
         sleep(1)
-        app.tabBars.buttons["Create"].tap()
+        tab("Create")
         sleep(2)
         shot("19-create")
-        app.tabBars.buttons["You"].tap()
+        tab("You")
         sleep(2)
         shot("20-settings")
         app.swipeUp(); sleep(1); shot("21-settings-scrolled")
@@ -113,11 +124,11 @@ final class FlowTests: XCTestCase {
         app.swipeDown(); app.swipeDown(); sleep(1)
         if app.buttons["theme-paper"].exists {
             app.buttons["theme-paper"].tap(); sleep(1); shot("24-theme-paper")
-            app.tabBars.buttons["Stories"].tap(); sleep(2); shot("25-home-paper")
-            app.tabBars.buttons["You"].tap(); sleep(1)
+            tab("Stories"); sleep(2); shot("25-home-paper")
+            tab("You"); sleep(1)
             app.buttons["theme-nocturne"].tap(); sleep(1)
         }
-        app.tabBars.buttons["Stories"].tap()
+        tab("Stories")
         sleep(2)
         shot("26-home-after")
     }
